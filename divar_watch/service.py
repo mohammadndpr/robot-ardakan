@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import replace
+from typing import Any
+
+from .collector import CollectedSource,PoliteCollector
+from .config import Settings,load_settings,load_sources
+from .database import Database,now_utc
+
+
+def runtime_settings(db:Database)->Settings:
+    cfg=load_settings()
+    try: cfg=replace(cfg,min_request_interval_seconds=max(1,float(json.loads(db.settings().get("min_request_interval_seconds","null")))))
+    except (ValueError,TypeError,json.JSONDecodeError): pass
+    return cfg
+
+
+def collect_all(db:Database)->dict[str,Any]:
+    cfg=runtime_settings(db); sources=load_sources(cfg.sources_file); started=now_utc()
+    run_ids={s.key:db.start_scan(s.key,started) for s in sources}; results=PoliteCollector(cfg).collect(sources)
+    summary={"started_at":started,"sources":[],"successes":0,"failures":0,"missing_marked":0}
+    for source in sources:
+        result=results.get(source.key); scan_id=run_ids[source.key]
+        if isinstance(result,CollectedSource):
+            at=now_utc()
+            for item in result.listings: db.upsert_listing(item,at)
+            missing=db.mark_missing(source.key,[str(x["ad_id"]) for x in result.listings],at)
+            db.finish_scan(scan_id,"success",len(result.listings)); summary["successes"]+=1; summary["missing_marked"]+=missing
+            summary["sources"].append({"key":source.key,"status":"success","items":len(result.listings),"missing_marked":missing})
+        else:
+            error=str(result or "نتیجه‌ای از مرورگر دریافت نشد"); db.finish_scan(scan_id,"failed",error=error)
+            summary["failures"]+=1; summary["sources"].append({"key":source.key,"status":"failed","error":error})
+    summary["finished_at"]=now_utc(); return summary
+
+
+def run_daemon(db:Database)->None:
+    from .export import export_xlsx
+    due=0.0; print("رصد زمان‌بندی‌شده فعال است؛ توقف با Ctrl+C",flush=True)
+    while True:
+        if time.monotonic()>=due:
+            try:
+                print(json.dumps(collect_all(db),ensure_ascii=False),flush=True)
+                for period in ("daily","weekly","monthly"): print(export_xlsx(db,db.path.parent/"reports",period),flush=True)
+            except Exception as exc: print(f"خطا: {exc}",flush=True)
+            try: hours=float(json.loads(db.settings().get("scan_interval_hours","24")))
+            except (ValueError,TypeError,json.JSONDecodeError): hours=24
+            due=time.monotonic()+min(744,max(1,hours))*3600
+        time.sleep(min(60,max(1,due-time.monotonic())))

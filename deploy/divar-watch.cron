@@ -1,0 +1,2 @@
+# نمونه: مسیر واقعی مخزن را جایگزین کنید. هر روز ساعت ۰۲:۱۵
+15 2 * * * cd /path/to/robot-ardakan && set -a && . ./.env && set +a && .venv/bin/python -m divar_watch.cli collect >> data/cron.log 2>&1 && .venv/bin/python -m divar_watch.cli reports >> data/cron.log 2>&1

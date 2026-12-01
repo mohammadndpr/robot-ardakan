@@ -1,0 +1,73 @@
+# مسیرها نمونه هستند؛ URL هر دسته را پیش از زمان‌بندی با مسیر فعلی دیوار تطبیق دهید.
+[[sources]]
+key="ardakan-mobile"
+name="اردکان - موبایل"
+city="اردکان"
+category="موبایل و لوازم جانبی"
+url="https://divar.ir/s/ardakan/mobile-phones"
+[[sources]]
+key="ardakan-home"
+name="اردکان - لوازم خانگی"
+city="اردکان"
+category="لوازم خانگی"
+url="https://divar.ir/s/ardakan/home-appliances"
+[[sources]]
+key="ardakan-tools"
+name="اردکان - ابزار"
+city="اردکان"
+category="ابزار و تجهیزات"
+url="https://divar.ir/s/ardakan/tools"
+[[sources]]
+key="ardakan-vehicles"
+name="اردکان - خودرو"
+city="اردکان"
+category="خودرو و وسایل نقلیه"
+url="https://divar.ir/s/ardakan/vehicles"
+[[sources]]
+key="ardakan-farm"
+name="اردکان - کشاورزی"
+city="اردکان"
+category="وسایل کشاورزی"
+url="https://divar.ir/s/ardakan/agricultural-machinery"
+[[sources]]
+key="ardakan-other"
+name="اردکان - سایر کالاها"
+city="اردکان"
+category="سایر کالاها"
+url="https://divar.ir/s/ardakan/other"
+[[sources]]
+key="tehran-mobile"
+name="تهران - موبایل"
+city="تهران"
+category="موبایل و لوازم جانبی"
+url="https://divar.ir/s/tehran/mobile-phones"
+[[sources]]
+key="tehran-home"
+name="تهران - لوازم خانگی"
+city="تهران"
+category="لوازم خانگی"
+url="https://divar.ir/s/tehran/home-appliances"
+[[sources]]
+key="tehran-tools"
+name="تهران - ابزار"
+city="تهران"
+category="ابزار و تجهیزات"
+url="https://divar.ir/s/tehran/tools"
+[[sources]]
+key="tehran-vehicles"
+name="تهران - خودرو"
+city="تهران"
+category="خودرو و وسایل نقلیه"
+url="https://divar.ir/s/tehran/vehicles"
+[[sources]]
+key="tehran-farm"
+name="تهران - کشاورزی"
+city="تهران"
+category="وسایل کشاورزی"
+url="https://divar.ir/s/tehran/agricultural-machinery"
+[[sources]]
+key="tehran-other"
+name="تهران - سایر کالاها"
+city="تهران"
+category="سایر کالاها"
+url="https://divar.ir/s/tehran/other"
