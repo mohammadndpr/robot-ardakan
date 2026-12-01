@@ -1,0 +1,29 @@
+name: Live Divar smoke test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/live-divar.yml'
+      - 'scripts/live_check.py'
+permissions:
+  contents: read
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      MAX_SCROLLS: '1'
+      MIN_REQUEST_INTERVAL_SECONDS: '5'
+      RESPECT_ROBOTS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: playwright install --with-deps chromium
+      - name: Run local tests
+        run: python -m unittest discover -s tests -v
+      - name: Check real Divar page
+        run: python -m scripts.live_check
