@@ -85,6 +85,22 @@ class PoliteCollector:
         if delay>0: time.sleep(delay)
         self._last_request=time.monotonic()
 
+    def check_listing(self, url: str) -> str:
+        """Only a direct 404/410 confirms an unavailable page; anything else is unknown."""
+        parsed = urlparse(url)
+        if parsed.scheme != 'https' or parsed.hostname != 'divar.ir':
+            return 'unknown'
+        try:
+            if self.settings.respect_robots and not self._robots_for(url).can_fetch(USER_AGENT, url):
+                return 'unknown'
+            self._throttle()
+            response = self._http.get(url, timeout=20, allow_redirects=False)
+            if response.status_code in (404, 410): return 'missing'
+            if response.status_code == 200: return 'available'
+        except (requests.RequestException, CollectionError):
+            pass
+        return 'unknown'
+
     def collect(self,sources:list[Source])->dict[str,CollectedSource|Exception]:
         results={}
         with sync_playwright() as pw:

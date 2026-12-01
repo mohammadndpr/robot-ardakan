@@ -96,6 +96,14 @@ class Database:
                 changed += 1
         return changed
 
+    def mark_one_missing(self, ad_id: str, when: str | None = None) -> bool:
+        at = when or now_utc()
+        with self.connection() as conn:
+            cur = conn.execute("UPDATE listings SET status='missing',missing_since=? WHERE ad_id=? AND status='active'", (at, ad_id))
+            if cur.rowcount:
+                conn.execute("INSERT INTO observations(ad_id,source_key,observed_at,listed,price_toman,title) SELECT ad_id,source_key,?,0,price_toman,title FROM listings WHERE ad_id=?", (at, ad_id))
+            return bool(cur.rowcount)
+
     def finish_scan(self, scan_id: int, status: str, item_count: int = 0, error: str | None = None) -> None:
         with self.connection() as conn:
             conn.execute("UPDATE scan_runs SET completed_at=?,status=?,item_count=?,error=? WHERE id=?",

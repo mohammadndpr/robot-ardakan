@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import random
 import time
 from dataclasses import replace
 from typing import Any
@@ -19,16 +20,22 @@ def runtime_settings(db:Database)->Settings:
 
 def collect_all(db:Database)->dict[str,Any]:
     cfg=runtime_settings(db); sources=load_sources(cfg.sources_file); started=now_utc()
-    run_ids={s.key:db.start_scan(s.key,started) for s in sources}; results=PoliteCollector(cfg).collect(sources)
+    run_ids={s.key:db.start_scan(s.key,started) for s in sources}; collector=PoliteCollector(cfg); results=collector.collect(sources)
     summary={"started_at":started,"sources":[],"successes":0,"failures":0,"missing_marked":0}
     for source in sources:
         result=results.get(source.key); scan_id=run_ids[source.key]
         if isinstance(result,CollectedSource):
             at=now_utc()
             for item in result.listings: db.upsert_listing(item,at)
-            missing=db.mark_missing(source.key,[str(x["ad_id"]) for x in result.listings],at)
+            # Absence from a bounded scroll is not evidence of deletion.
+            observed={str(x['ad_id']) for x in result.listings}; missing=0; checked=0; unknown=0
+            candidates=[x for x in db.listings('active') if x['source_key']==source.key and x['ad_id'] not in observed]
+            for item in random.sample(candidates, min(50, len(candidates))):
+                state=collector.check_listing(item['url']); checked+=1
+                if state=='missing': missing+=int(db.mark_one_missing(item['ad_id']))
+                elif state=='unknown': unknown+=1
             db.finish_scan(scan_id,"success",len(result.listings)); summary["successes"]+=1; summary["missing_marked"]+=missing
-            summary["sources"].append({"key":source.key,"status":"success","items":len(result.listings),"missing_marked":missing})
+            summary["sources"].append({"key":source.key,"status":"success","items":len(result.listings),"missing_marked":missing,"checked":checked,"unknown":unknown,"pending":max(0,len(candidates)-checked)})
         else:
             error=str(result or "نتیجه‌ای از مرورگر دریافت نشد"); db.finish_scan(scan_id,"failed",error=error)
             summary["failures"]+=1; summary["sources"].append({"key":source.key,"status":"failed","error":error})

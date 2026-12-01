@@ -38,6 +38,12 @@ def export_xlsx(db:Database,output_dir:Path,period:str="daily")->Path:
         ("فروش سریع",localize(pd.DataFrame(snap["fast_potential"]))),
         ("تهران-اردکان",localize(pd.DataFrame(snap["opportunities"]))),
         ("روند روزانه",localize(pd.DataFrame(snap["trends"])))]
+    runs=pd.DataFrame(db.scan_runs(limit=100000))
+    if not runs.empty:
+        started=pd.to_datetime(runs['started_at'],utc=True,errors='coerce')
+        runs=runs[started >= now-timedelta(days=days[period])].copy()
+        runs=runs.rename(columns={'source_key':'منبع','started_at':'شروع UTC','completed_at':'پایان UTC','status':'وضعیت','item_count':'تعداد','error':'خطا'})
+    sheets.append(('عملکرد رصد',runs))
     used={name for name,_ in sheets}
     if not listings.empty:
         for category in sorted(listings["category"].dropna().astype(str).unique()):

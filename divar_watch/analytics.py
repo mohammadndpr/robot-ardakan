@@ -39,16 +39,17 @@ def analysis_snapshot(db:Database)->dict[str,Any]:
                 "opportunities":[],"trends":[],"scan_runs":runs,"successful_sources_last_run":success}
     frame=pd.DataFrame(rows); active=frame[frame["status"]=="active"].copy(); missing=frame[frame["status"]=="missing"].copy()
     summary=[]
-    for category,group in active.groupby("category",dropna=False):
+    local_active=active[active['city'].astype(str).str.contains('اردکان|ardakan',case=False,regex=True,na=False)]
+    for category,group in local_active.groupby("category",dropna=False):
         prices=pd.to_numeric(group["price_toman"],errors="coerce").dropna().to_numpy(dtype=float)
         summary.append({"category":str(category or "بدون دسته"),"active_count":int(len(group)),"priced_count":int(len(prices)),
                         "mean_price":int(np.mean(prices)) if len(prices) else None,"median_price":int(np.median(prices)) if len(prices) else None,
                         "min_price":int(np.min(prices)) if len(prices) else None,"max_price":int(np.max(prices)) if len(prices) else None})
     summary.sort(key=lambda x:x["active_count"],reverse=True)
-    history=frame[frame["missing_since"].notna()].copy()
+    history=frame[frame["missing_since"].notna() & frame['city'].astype(str).str.contains('اردکان|ardakan',case=False,regex=True,na=False)].copy()
     history["duration_hours"]=history.apply(lambda r:_hours(r["first_seen"],r["missing_since"]),axis=1)
     hist={str(k):v for k,v in history.groupby("cluster_key")}; fast=[]
-    for row in active.to_dict("records"):
+    for row in local_active.to_dict("records"):
         group=hist.get(str(row["cluster_key"]))
         if group is None or group.empty: continue
         durations=pd.to_numeric(group["duration_hours"],errors="coerce").dropna()
