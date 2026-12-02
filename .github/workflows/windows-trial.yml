@@ -30,6 +30,7 @@ jobs:
           python -m PyInstaller --noconfirm --clean --onedir --name DivarArdakan --collect-all playwright --collect-all uvicorn --collect-all pandas --collect-all openpyxl --collect-all rapidfuzz --add-data "divar_watch/templates;divar_watch/templates" --add-data "divar_watch/static;divar_watch/static" --add-data "sources.toml;." --add-data "bundled-browsers;browsers" windows_app.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item packaging/windows-readme.txt dist/DivarArdakan/README.txt
+          Copy-Item packaging/Diagnose.cmd dist/DivarArdakan/Diagnose.cmd
       - name: Smoke test executable
         shell: pwsh
         run: |

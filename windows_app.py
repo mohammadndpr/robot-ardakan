@@ -3,6 +3,7 @@ import ctypes
 import os
 import sys
 import threading
+import traceback
 import time
 import webbrowser
 from pathlib import Path
@@ -54,4 +55,24 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit as exc:
+        if exc.code in (None, 0):
+            raise
+        print(f"Application stopped with exit code {exc.code}. The port may be in use.", flush=True)
+        if '--check-divar' not in sys.argv:
+            message('برنامه اجرا نشد. ممکن است پورت ۸۷۶۵ در حال استفاده باشد. برای دیدن خطا فایل Diagnose.cmd را اجرا کنید.')
+        raise
+    except Exception:
+        details = traceback.format_exc()
+        print(details, flush=True)
+        try:
+            log_dir = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'DivarArdakan'
+            log_dir.mkdir(parents=True, exist_ok=True)
+            (log_dir / 'startup-error.log').write_text(details, encoding='utf-8')
+            if '--check-divar' not in sys.argv:
+                message('اجرای برنامه ناموفق بود. فایل خطا در این مسیر ذخیره شد:\n' + str(log_dir / 'startup-error.log'))
+        except Exception:
+            pass
+        sys.exit(1)
