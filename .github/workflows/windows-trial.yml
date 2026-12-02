@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements.txt pyinstaller
+      - run: pip install -r requirements.txt pyinstaller numpy==1.26.4 pandas==2.2.3
       - run: python -m unittest discover -s tests -v
       - name: Download Chromium
         shell: pwsh
