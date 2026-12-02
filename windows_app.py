@@ -14,6 +14,9 @@ def message(text, title='Divar Ardakan'):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='backslashreplace')
     from divar_watch.trial import trial_status
     try:
         valid, expires = trial_status()
