@@ -29,6 +29,16 @@ def main():
     os.environ['SOURCES_FILE'] = str(root / 'sources.toml')
     os.environ['PLAYWRIGHT_BROWSERS_PATH'] = str(root / 'browsers')
     os.environ['DIVAR_TRIAL'] = '1'
+    if '--check-divar' in sys.argv:
+        from divar_watch.collector import CollectedSource, PoliteCollector
+        from divar_watch.config import load_settings, load_sources
+        source = next(s for s in load_sources() if s.key == 'ardakan-electronic-devices')
+        result = PoliteCollector(load_settings()).collect([source])[source.key]
+        if not isinstance(result, CollectedSource) or not result.listings:
+            print('Live check failed:', result, flush=True)
+            return 1
+        print('Live check succeeded:', len(result.listings), 'listings', flush=True)
+        return 0
     import uvicorn
     from divar_watch.web import app
     from divar_watch.service import run_daemon

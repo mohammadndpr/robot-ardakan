@@ -45,6 +45,14 @@ jobs:
             $page = Invoke-WebRequest 'http://127.0.0.1:8765/' -UseBasicParsing
             if ($page.StatusCode -ne 200) { throw 'Dashboard failed' }
           } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+      - name: Test packaged browser against Divar
+        shell: pwsh
+        env:
+          MAX_SCROLLS: '0'
+          MIN_REQUEST_INTERVAL_SECONDS: '1'
+        run: |
+          & "$pwd\dist\DivarArdakan\DivarArdakan.exe" --check-divar
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: DivarArdakan-Windows-Trial
