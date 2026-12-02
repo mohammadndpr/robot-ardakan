@@ -77,3 +77,35 @@ class CoreTests(unittest.TestCase):
 
 
 if __name__=="__main__": unittest.main()
+
+class ScanCoordinationTests(unittest.TestCase):
+    def test_scans_cannot_overlap(self):
+        from divar_watch import service
+        self.assertTrue(service._scan_lock.acquire(blocking=False))
+        try:
+            with self.assertRaises(service.ScanAlreadyRunning):
+                service.collect_all(None)
+        finally:
+            service._scan_lock.release()
+
+    def test_incremental_save(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from divar_watch import service
+        from divar_watch.collector import CollectedSource
+        with tempfile.TemporaryDirectory() as folder:
+            db=Database(Path(folder)/'test.sqlite3')
+            sources=[Source('a','A','اردکان','cat','https://divar.ir/s/a'), Source('b','B','اردکان','cat','https://divar.ir/s/b')]
+            item={'ad_id':'one','source_key':'a','city':'اردکان','category':'cat','title':'test','normalized_title':'test','url':'https://divar.ir/v/t/one'}
+            class FakeCollector:
+                def __init__(self, cfg): pass
+                def collect(self, sources, on_result):
+                    on_result(sources[0], CollectedSource([item]))
+                    self_check=db.listings()
+                    assert len(self_check)==1 and self_check[0]['ad_id']=='one'
+                    on_result(sources[1], RuntimeError('unavailable'))
+                def check_listing(self, url): return 'unknown'
+            with patch.object(service,'load_sources',return_value=sources), patch.object(service,'PoliteCollector',FakeCollector):
+                result=service.collect_all(db)
+            self.assertEqual((result['successes'],result['failures']),(1,1))
+            self.assertEqual(len(db.listings()),1)

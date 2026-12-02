@@ -4,6 +4,7 @@ import json
 import os
 import random
 import time
+import threading
 from dataclasses import replace
 from typing import Any
 
@@ -19,12 +20,28 @@ def runtime_settings(db:Database)->Settings:
     return cfg
 
 
+_scan_lock = threading.Lock()
+
+
+class ScanAlreadyRunning(RuntimeError):
+    pass
+
+
 def collect_all(db:Database)->dict[str,Any]:
+    if not _scan_lock.acquire(blocking=False):
+        raise ScanAlreadyRunning('رصد قبلاً شروع شده و هنوز در حال اجرا است')
+    try:
+        return _collect_all(db)
+    finally:
+        _scan_lock.release()
+
+
+def _collect_all(db:Database)->dict[str,Any]:
     cfg=runtime_settings(db); sources=load_sources(cfg.sources_file); started=now_utc()
-    run_ids={s.key:db.start_scan(s.key,started) for s in sources}; collector=PoliteCollector(cfg); results=collector.collect(sources)
+    run_ids={s.key:db.start_scan(s.key,started) for s in sources}; collector=PoliteCollector(cfg)
     summary={"started_at":started,"sources":[],"successes":0,"failures":0,"missing_marked":0}
-    for source in sources:
-        result=results.get(source.key); scan_id=run_ids[source.key]
+    def save_result(source, result):
+        scan_id=run_ids[source.key]
         if isinstance(result,CollectedSource):
             at=now_utc()
             for item in result.listings: db.upsert_listing(item,at)
@@ -40,6 +57,7 @@ def collect_all(db:Database)->dict[str,Any]:
         else:
             error=str(result or "نتیجه‌ای از مرورگر دریافت نشد"); db.finish_scan(scan_id,"failed",error=error)
             summary["failures"]+=1; summary["sources"].append({"key":source.key,"status":"failed","error":error})
+    collector.collect(sources,on_result=save_result)
     summary["finished_at"]=now_utc(); return summary
 
 

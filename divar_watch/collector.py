@@ -101,8 +101,9 @@ class PoliteCollector:
             pass
         return 'unknown'
 
-    def collect(self,sources:list[Source])->dict[str,CollectedSource|Exception]:
+    def collect(self,sources:list[Source], on_result=None)->dict[str,CollectedSource|Exception]:
         results={}
+        processing=False
         with sync_playwright() as pw:
             browser:Browser|None=None
             try:
@@ -112,9 +113,17 @@ class PoliteCollector:
                 for source in sources:
                     try: results[source.key]=self.collect_source(page,source)
                     except Exception as exc: results[source.key]=exc
+                    if on_result is not None:
+                        processing=True
+                        on_result(source, results[source.key])
+                        processing=False
                 context.close()
             except Exception as exc:
-                for source in sources: results.setdefault(source.key,CollectionError(f"راه‌اندازی مرورگر ناموفق بود: {exc}"))
+                if processing: raise
+                for source in sources:
+                    if source.key not in results:
+                        results[source.key]=CollectionError(f"راه‌اندازی مرورگر ناموفق بود: {exc}")
+                        if on_result is not None: on_result(source,results[source.key])
             finally:
                 if browser: browser.close()
         return results

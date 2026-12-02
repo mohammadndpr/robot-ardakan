@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs,quote
@@ -45,6 +46,12 @@ def _points(trends:list[dict],key:str)->str:
     if len(values)<2: return ""
     low,high=min(values),max(values); span=high-low or 1; last=max(1,len(values)-1)
     return " ".join(f"{20+760*i/last:.1f},{175-145*(v-low)/span:.1f}" for i,v in enumerate(values))
+
+
+@app.exception_handler(sqlite3.Error)
+async def database_error(request: Request, exc: sqlite3.Error):
+    print(f"Database error: {exc}", flush=True)
+    return HTMLResponse("<html dir='rtl'><meta charset='utf-8'><h2>خطا در دسترسی به داده‌های برنامه</h2><p>فضای خالی درایو ویندوز، دسترسی پوشه داده و پنجره خطای برنامه را بررسی کنید. فایل‌های داده را حذف نکنید.</p></html>", status_code=500)
 
 
 @app.get("/",response_class=HTMLResponse)
