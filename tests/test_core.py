@@ -99,13 +99,20 @@ class ScanCoordinationTests(unittest.TestCase):
             item={'ad_id':'one','source_key':'a','city':'اردکان','category':'cat','title':'test','normalized_title':'test','url':'https://divar.ir/v/t/one'}
             class FakeCollector:
                 def __init__(self, cfg): pass
-                def collect(self, sources, on_result):
+                def collect(self, sources, on_result, on_start, on_progress):
+                    on_start(sources[0])
+                    on_progress(sources[0],1,0)
                     on_result(sources[0], CollectedSource([item]))
                     self_check=db.listings()
                     assert len(self_check)==1 and self_check[0]['ad_id']=='one'
+                    on_start(sources[1])
                     on_result(sources[1], RuntimeError('unavailable'))
                 def check_listing(self, url): return 'unknown'
             with patch.object(service,'load_sources',return_value=sources), patch.object(service,'PoliteCollector',FakeCollector):
                 result=service.collect_all(db)
             self.assertEqual((result['successes'],result['failures']),(1,1))
             self.assertEqual(len(db.listings()),1)
+            status=service.scan_status()
+            self.assertEqual(status['state'],'finished')
+            self.assertEqual((status['completed'],status['items'],status['failures']),(2,1,1))
+            self.assertEqual(status['events'][1]['error'],'unavailable')

@@ -44,7 +44,9 @@ jobs:
             }
             if (-not $success) { throw 'Dashboard failed to start' }
             $page = Invoke-WebRequest 'http://127.0.0.1:8765/' -UseBasicParsing
-            if ($page.StatusCode -ne 200) { throw 'Dashboard failed' }
+            if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'scan-panel') { throw 'Dashboard progress panel failed' }
+            $progress = Invoke-RestMethod 'http://127.0.0.1:8765/api/scan-status' -TimeoutSec 5
+            if ($progress.state -notin @('running', 'reporting', 'finished', 'error', 'idle')) { throw 'Progress API failed' }
           } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
       - name: Test packaged browser against Divar
         shell: pwsh

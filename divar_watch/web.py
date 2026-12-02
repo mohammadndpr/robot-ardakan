@@ -15,7 +15,7 @@ from .analytics import analysis_snapshot
 from .config import load_settings,load_sources
 from .database import Database
 from .export import export_xlsx
-from .service import collect_all
+from .service import scan_status,start_background_scan
 
 cfg=load_settings(); db=Database(cfg.database_path)
 app=FastAPI(title="رصد آگهی‌های دیوار اردکان",docs_url=None,redoc_url=None)
@@ -104,11 +104,17 @@ async def save_settings(request:Request):
     return RedirectResponse("/settings?message="+quote(message),status_code=303)
 
 
+@app.get("/api/scan-status")
+async def scan_progress():
+    return scan_status()
+
+
 @app.post("/collect")
 def collect_now():
     try:
-        result=collect_all(db); message=f"رصد تمام شد؛ موفق: {result['successes']}، ناموفق: {result['failures']}"
-    except Exception as exc: message=f"خطا در رصد: {str(exc)[:150]}"
+        started=start_background_scan(db)
+        message="رصد شروع شد" if started else "رصد از قبل در حال اجرا است"
+    except Exception as exc: message=f"خطا در شروع رصد: {str(exc)[:150]}"
     return RedirectResponse("/?message="+quote(message),status_code=303)
 
 

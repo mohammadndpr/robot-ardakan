@@ -101,7 +101,7 @@ class PoliteCollector:
             pass
         return 'unknown'
 
-    def collect(self,sources:list[Source], on_result=None)->dict[str,CollectedSource|Exception]:
+    def collect(self,sources:list[Source], on_result=None, on_start=None, on_progress=None)->dict[str,CollectedSource|Exception]:
         results={}
         processing=False
         with sync_playwright() as pw:
@@ -111,7 +111,8 @@ class PoliteCollector:
                 context=browser.new_context(user_agent=USER_AGENT,locale="fa-IR",viewport={"width":1365,"height":1800})
                 page=context.new_page()
                 for source in sources:
-                    try: results[source.key]=self.collect_source(page,source)
+                    if on_start is not None: on_start(source)
+                    try: results[source.key]=self.collect_source(page,source,lambda count, step: on_progress(source,count,step) if on_progress else None)
                     except Exception as exc: results[source.key]=exc
                     if on_result is not None:
                         processing=True
@@ -128,7 +129,7 @@ class PoliteCollector:
                 if browser: browser.close()
         return results
 
-    def collect_source(self,page:Page,source:Source)->CollectedSource:
+    def collect_source(self,page:Page,source:Source,progress=None)->CollectedSource:
         if self.settings.respect_robots and not self._robots_for(source.url).can_fetch(USER_AGENT,source.url):
             raise CollectionError("robots.txt این مسیر را مجاز نمی‌داند")
         self._throttle()
@@ -136,9 +137,11 @@ class PoliteCollector:
             response=page.goto(source.url,wait_until="domcontentloaded",timeout=60_000)
             if response and response.status>=400: raise CollectionError(f"HTTP {response.status}")
             page.wait_for_timeout(1500); html=page.content(); previous=len(parse_listing_cards(html,source)); idle=0
-            for _ in range(self.settings.max_scrolls):
+            if progress: progress(previous,0)
+            for step in range(1,self.settings.max_scrolls+1):
                 self._throttle(); page.evaluate("window.scrollTo(0,document.body.scrollHeight)"); page.wait_for_timeout(1000)
                 html=page.content(); count=len(parse_listing_cards(html,source)); idle=idle+1 if count<=previous else 0
+                if progress: progress(count,step)
                 if idle>=2: break
                 previous=count
         except CollectionError: raise
