@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import random
 import time
 from dataclasses import replace
@@ -47,6 +48,12 @@ def run_daemon(db:Database)->None:
     due=0.0; print("رصد زمان‌بندی‌شده فعال است؛ توقف با Ctrl+C",flush=True)
     while True:
         if time.monotonic()>=due:
+            if os.getenv("DIVAR_TRIAL") == "1":
+                try:
+                    from .trial import trial_status
+                    if not trial_status()[0]: return
+                except Exception:
+                    return
             try:
                 print(json.dumps(collect_all(db),ensure_ascii=False),flush=True)
                 for period in ("daily","weekly","monthly"): print(export_xlsx(db,db.path.parent/"reports",period),flush=True)

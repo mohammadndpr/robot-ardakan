@@ -1,0 +1,47 @@
+"""Windows desktop launcher for the local web dashboard."""
+import ctypes
+import os
+import sys
+import threading
+import time
+import webbrowser
+from pathlib import Path
+
+
+def message(text, title='Divar Ardakan'):
+    ctypes.windll.user32.MessageBoxW(0, text, title, 0x40)
+
+
+def main():
+    from divar_watch.trial import trial_status
+    try:
+        valid, expires = trial_status()
+    except Exception:
+        message('بررسی لایسنس ناموفق بود. لطفاً ساعت و تاریخ ویندوز را بررسی کنید.')
+        return 1
+    if not valid:
+        message('مهلت نسخه آزمایشی دو روزه به پایان رسیده است.')
+        return 1
+    root = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
+    data = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'DivarArdakan'
+    data.mkdir(parents=True, exist_ok=True)
+    os.environ['DATABASE_PATH'] = str(data / 'divar_watch.sqlite3')
+    os.environ['SOURCES_FILE'] = str(root / 'sources.toml')
+    os.environ['PLAYWRIGHT_BROWSERS_PATH'] = str(root / 'browsers')
+    os.environ['DIVAR_TRIAL'] = '1'
+    import uvicorn
+    from divar_watch.web import app
+    from divar_watch.service import run_daemon
+    from divar_watch.database import Database
+    from divar_watch.config import load_settings
+    print('Divar Ardakan trial. Keep this window open. Press Ctrl+C to exit.', flush=True)
+    print('Dashboard: http://127.0.0.1:8765', flush=True)
+    print('Trial expires (UTC):', expires.isoformat(), flush=True)
+    threading.Thread(target=run_daemon, args=(Database(load_settings().database_path),), daemon=True).start()
+    threading.Timer(3.0, lambda: webbrowser.open('http://127.0.0.1:8765')).start()
+    uvicorn.run(app, host='127.0.0.1', port=8765, log_level='warning')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,53 @@
+name: Build Windows trial
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/windows-trial.yml'
+      - 'windows_app.py'
+      - 'divar_watch/trial.py'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python -m unittest discover -s tests -v
+      - name: Download Chromium
+        shell: pwsh
+        run: |
+          $env:PLAYWRIGHT_BROWSERS_PATH = "$pwd\bundled-browsers"
+          python -m playwright install chromium --only-shell
+      - name: Build Windows application
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --name DivarArdakan --collect-all playwright --collect-all uvicorn --collect-all pandas --collect-all openpyxl --collect-all rapidfuzz --add-data "divar_watch/templates;divar_watch/templates" --add-data "divar_watch/static;divar_watch/static" --add-data "sources.toml;." --add-data "bundled-browsers;browsers" windows_app.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item packaging/windows-readme.txt dist/DivarArdakan/README.txt
+      - name: Smoke test executable
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$pwd\dist\DivarArdakan\DivarArdakan.exe" -PassThru
+          try {
+            $success = $false
+            for ($i=0; $i -lt 60; $i++) {
+              Start-Sleep -Seconds 2
+              if ($p.HasExited) { throw "Application exited: $($p.ExitCode)" }
+              try { $r = Invoke-RestMethod 'http://127.0.0.1:8765/health' -TimeoutSec 2; if ($r.status -eq 'ok') { $success = $true; break } } catch {}
+            }
+            if (-not $success) { throw 'Dashboard failed to start' }
+            $page = Invoke-WebRequest 'http://127.0.0.1:8765/' -UseBasicParsing
+            if ($page.StatusCode -ne 200) { throw 'Dashboard failed' }
+          } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DivarArdakan-Windows-Trial
+          path: dist/DivarArdakan/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs,quote
@@ -19,6 +20,18 @@ cfg=load_settings(); db=Database(cfg.database_path)
 app=FastAPI(title="رصد آگهی‌های دیوار اردکان",docs_url=None,redoc_url=None)
 app.mount("/static",StaticFiles(directory=str(Path(__file__).parent/"static")),name="static")
 templates=Jinja2Templates(directory=str(Path(__file__).parent/"templates"))
+
+@app.middleware("http")
+async def enforce_trial(request: Request, call_next):
+    if os.getenv("DIVAR_TRIAL") == "1":
+        from .trial import trial_status
+        try:
+            valid, _ = trial_status()
+        except Exception:
+            valid = False
+        if not valid:
+            return HTMLResponse("<html dir='rtl'><meta charset='utf-8'><h2>مهلت نسخه آزمایشی پایان یافته یا ساعت سیستم نامعتبر است.</h2></html>", status_code=403)
+    return await call_next(request)
 
 
 def _hours(row:dict)->float|None:
