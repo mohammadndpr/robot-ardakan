@@ -16,7 +16,7 @@
 const search = document.getElementById('city-search');
 const options = [...document.querySelectorAll('.city-option')];
 const normalize = s => s.replace(/ي/g,'ی').replace(/ك/g,'ک').trim().toLowerCase();
-search.addEventListener('input', () => { const q = normalize(search.value); for (const option of options) option.hidden = !normalize(option.dataset.search).includes(q); });
+search.addEventListener('input', () => { const q = normalize(search.value); for (const option of options) option.style.display = normalize(option.dataset.search).includes(q) ? '' : 'none'; });
 for (const option of options) option.querySelector('input').addEventListener('change', () => { document.getElementById('city-count').textContent = document.querySelectorAll('.city-option input:checked').length; });
 </script>
 {% endblock %}
