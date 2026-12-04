@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% block title %}فرصت‌های خرید{% endblock %}
+{% block h1 %}{{ 'فرصت‌های خرید و فروش (حداکثر ۳۰)' if not show_all else 'رتبه‌بندی همهٔ کالاها' }}{% endblock %}
+{% block sub %}بر پایهٔ سرعت ناپدیدشدن، تقاضا، تعداد آگهی مشابه، قیمت و اختلاف تهران-اردکان{% endblock %}
+{% block body %}
+<div class="banner info"><div><b>قیمت مناسب خرید</b> = قیمت متداول اردکان × (۱ − {{ app_cfg.overhead_percent|num(0) }}٪ هزینهٔ جانبی) ÷ (۱ + {{ app_cfg.target_margin_percent|num(0) }}٪ سود هدف). کالاهای همان مدل و ظرفیت (حتی با عنوان متفاوت) یکی حساب می‌شوند. «فروش» برآوردی است و قطعی نیست؛ هزینهٔ حمل، وضعیت ظاهری و ضمانت جدا بررسی شود.</div></div>
+<section class="card">
+  <div class="head"><div><h2>{{ rows|length|fa }} کالا</h2><p class="hint">برای دیدن دلیل، اجزای امتیاز و آگهی‌های مناسب خرید روی «جزئیات» بزنید. سرستون‌ها قابل مرتب‌سازی‌اند.</p></div>
+  <div><a class="btn pale" href="/export.xlsx?period=monthly">دانلود گزارش اکسل</a> {% if show_all %}<a class="btn ghost" href="/opportunities">فقط ۳۰ فرصت</a>{% else %}<a class="btn ghost" href="/opportunities?all=1">همهٔ کالاها</a>{% endif %}</div></div>
+  <div class="filters">
+    <label>جستجو<input id="f-q" data-filter-table="opp" placeholder="نام کالا…"></label>
+    <label>دسته<select id="f-cat" data-filter-table="opp"><option value="">همه</option>{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></label>
+    <label>نوع فرصت<select id="f-kind" data-filter-table="opp"><option value="">همه</option><option>خرید از تهران و فروش در اردکان</option><option>خرید موردی از تهران</option><option>خرید زیر قیمت در اردکان</option><option>پایش (فعلاً حاشیهٔ سود ندارد)</option></select></label>
+    <label>اعتماد<select id="f-conf" data-filter-table="opp"><option value="">همه</option><option>بالا</option><option>متوسط</option><option>پایین</option></select></label>
+  </div>
+  <div class="tw"><table id="opp" class="sortable"><thead><tr>
+    <th data-sort>#</th><th data-sort>کالا</th><th>وضعیت</th><th data-sort>قیمت متداول اردکان</th><th data-sort>حداکثر قیمت خرید</th><th data-sort>تهران (میانه)</th><th data-sort>اختلاف</th>
+    <th data-sort>میانهٔ زمان فروش</th><th data-sort>فروش/هفته</th><th data-sort>فعال</th><th data-sort style="min-width:140px">امتیاز</th><th></th></tr></thead><tbody>
+  {% for c in rows %}
+  <tr class="row" data-text="{{ (c.title ~ ' ' ~ c.category)|lower }}" data-cat="{{ c.category }}" data-kind="{{ c.kind }}" data-conf="{{ c.confidence }}">
+    <td class="num" data-v="{{ c.opp_rank or c.rank }}">{{ (c.opp_rank or c.rank)|fa }}</td>
+    <td class="title">{{ c.title }}<small>{{ c.category }} · {{ c.samples|fa }} آگهی</small></td>
+    <td>{{ verdict(c) }}<small>{{ c.kind }}</small><small>اعتماد: {{ c.confidence }}</small></td>
+    <td class="num" data-v="{{ c.typical_price or 0 }}">{{ c.typical_price|toman }}</td>
+    <td class="num" data-v="{{ c.buy_max or 0 }}"><b>{{ c.buy_max|toman }}</b></td>
+    <td class="num" data-v="{{ c.tehran_median or 0 }}">{{ c.tehran_median|toman }}<small>{{ c.tehran_count|fa }} آگهی</small></td>
+    <td class="num" data-v="{{ c.gap_pct if c.gap_pct is not none else -999 }}">{{ (c.gap_pct|num(0) ~ '٪') if c.gap_pct is not none else '—' }}</td>
+    <td class="num" data-v="{{ c.median_hours if c.median_hours is not none else 9999 }}">{{ c.median_hours|hours }}<small>{{ (c.share_lt24|num(0) ~ '٪ زیر ۲۴ ساعت') if c.share_lt24 is not none else '' }}</small></td>
+    <td class="num" data-v="{{ c.sold_per_week }}">{{ c.sold_per_week|num }}<small>{{ c.sold_count|fa }} فروش</small></td>
+    <td class="num" data-v="{{ c.active_home }}">{{ c.active_home|fa }}</td>
+    <td data-v="{{ c.score }}">{{ scorebar(c.score) }}</td>
+    <td><button class="exp" data-toggle="d{{ loop.index }}">جزئیات ▾</button></td></tr>
+  <tr class="detail" id="d{{ loop.index }}" hidden><td colspan="12">
+    <div class="comp">{% for key, name in [('speed','سرعت فروش'),('demand','تقاضا'),('margin','اختلاف قیمت/حاشیه'),('competition','کم‌بودن رقابت'),('profit','سود هر عدد')] %}<div>{{ name }} · {{ c.components[key]|num(0) }}<div class="bar"><b style="width:{{ c.components[key] }}%"></b></div></div>{% endfor %}</div>
+    <p style="margin:0 0 8px"><b>چرا؟</b> {{ c.reason }}.{% if c.profit_toman %} سود خام تخمینی هر عدد: <b>{{ c.profit_toman|mtoman }}</b> تومان.{% endif %}</p>
+    {% if c.tehran_deals or c.local_deals %}<div class="tw"><table style="min-width:0"><thead><tr><th>آگهی مناسب خرید</th><th>شهر</th><th>قیمت</th></tr></thead><tbody>
+    {% for d in c.tehran_deals %}<tr><td><a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.title }}</a></td><td>تهران</td><td class="num">{{ d.price|toman }}</td></tr>{% endfor %}
+    {% for d in c.local_deals %}<tr><td><a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.title }}</a></td><td>اردکان</td><td class="num">{{ d.price|toman }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<span class="muted">فعلاً آگهی زیر قیمت مناسب خرید پیدا نشده است.</span>{% endif %}
+  </td></tr>
+  {% else %}<tr><td colspan="12" class="empty">هنوز فرصتی با حاشیهٔ سود پیدا نشده. رصد تهران و چند روز تاریخچهٔ اردکان لازم است؛ برای دیدن همهٔ کالاها «همهٔ کالاها» را بزنید.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>{% endblock %}

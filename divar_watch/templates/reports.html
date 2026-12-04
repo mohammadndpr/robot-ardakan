@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}گزارش‌ها{% endblock %}{% block h1 %}گزارش اکسل{% endblock %}{% block sub %}چه کالاهایی ارزش خرید دارند، با چه قیمتی و با چه سرعتی فروش می‌روند{% endblock %}
+{% block body %}
+<section class="card"><h2>ساخت گزارش جدید</h2><p class="hint">گزارش بلافاصله ساخته و دانلود می‌شود. بازهٔ انتخابی فقط شیت‌های «خلاصه» و «عملکرد رصد» را محدود می‌کند؛ تحلیل فرصت‌ها همیشه روی کل تاریخچه است.</p>
+  <a class="btn" href="/export.xlsx?period=daily">گزارش روزانه</a> <a class="btn pale" href="/export.xlsx?period=weekly">هفتگی</a> <a class="btn pale" href="/export.xlsx?period=monthly">ماهانه</a></section>
+<section class="card"><h2>شیت‌های گزارش</h2><div class="tw"><table><tbody>
+  <tr><td><b>خلاصه و راهنما</b></td><td>پوشش داده، شمار نتیجه‌ها، فرض‌های محاسبه و محدودیت‌ها</td></tr>
+  <tr><td><b>۳۰ فرصت برتر</b></td><td>ارزش خرید؟، قیمت مناسب خرید، قیمت متداول اردکان، قیمت تهران، سرعت ناپدیدشدن، فروش در هفته، آگهی پیشنهادی و دلیل</td></tr>
+  <tr><td><b>همهٔ کالاها</b></td><td>همان ستون‌ها برای تمام کالاهای شناسایی‌شده</td></tr>
+  <tr><td><b>تهران-اردکان</b></td><td>مقایسهٔ قیمت هم‌مدل‌ها</td></tr><tr><td><b>ناپدیدشده‌ها</b></td><td>برچسب فروش/حذف/انقضا/بازنشر با امتیاز و دلیل هر مورد</td></tr>
+  <tr><td><b>خلاصه دسته‌ها · روند روزانه · آگهی‌های فعال · عملکرد رصد</b></td><td>داده‌های پشتیبان</td></tr></tbody></table></div></section>
+<section class="card"><h2>گزارش‌های ذخیره‌شده</h2><p class="hint">گزارش روزانه توسط daemon هر ۲۴ ساعت در <code>data/reports</code> ساخته می‌شود.</p>
+  <div class="tw"><table><thead><tr><th>فایل</th><th>زمان</th><th>حجم</th></tr></thead><tbody>
+  {% for f in files %}<tr><td dir="ltr" style="text-align:right"><a href="/reports/file/{{ f.name }}">{{ f.name }}</a></td><td>{{ f.when|jdt }}</td><td class="num">{{ f.size_kb|fa }} کیلوبایت</td></tr>{% else %}<tr><td colspan="3" class="empty">هنوز گزارشی ذخیره نشده.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

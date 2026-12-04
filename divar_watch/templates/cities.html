@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block title %}انتخاب شهرها{% endblock %}{% block h1 %}انتخاب شهرهای بیشتر{% endblock %}{% block sub %}شهرهای دیوار، به تفکیک استان{% endblock %}
+{% block body %}
+<section class="card">
+  <h2>شهرهای مورد رصد</h2>
+  <p class="hint">اردکان و تهران همیشه فعال هستند. شهرهای انتخاب‌شده در نوبت رصد تهران و شهرهای انتخاب‌شده جمع‌آوری می‌شوند و در صفحهٔ آگهی‌ها قابل فیلتر هستند. تحلیل فرصت و مقایسهٔ قیمت همچنان مخصوص اردکان و تهران است. افزایش تعداد شهرها زمان رصد را بیشتر می‌کند.</p>
+  <label>جستجوی شهر یا استان <input id="city-search" type="search" placeholder="نام شهر یا استان"></label>
+  <p><span id="city-count">{{ selected|length }}</span> شهر اضافه انتخاب شده است.</p>
+  <form method="post" action="/cities">
+    <div id="city-list" style="max-height:520px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px">
+    {% for c in cities %}<label class="city-option" data-search="{{ c.name }} {{ c.province }}"><input type="checkbox" name="city" value="{{ c.id }}" {{ 'checked' if c.id in selected }}> {{ c.name }} <small>({{ c.province }})</small></label>{% endfor %}
+    </div>
+    <button class="btn" style="margin-top:16px">ذخیرهٔ شهرها</button>
+  </form>
+</section>
+<script>
+const search = document.getElementById('city-search');
+const options = [...document.querySelectorAll('.city-option')];
+const normalize = s => s.replace(/ي/g,'ی').replace(/ك/g,'ک').trim().toLowerCase();
+search.addEventListener('input', () => { const q = normalize(search.value); for (const option of options) option.hidden = !normalize(option.dataset.search).includes(q); });
+for (const option of options) option.querySelector('input').addEventListener('change', () => { document.getElementById('city-count').textContent = document.querySelectorAll('.city-option input:checked').length; });
+</script>
+{% endblock %}

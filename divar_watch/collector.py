@@ -26,6 +26,8 @@ class CollectionError(RuntimeError):
 class CollectedSource:
     listings: list[dict[str, object]]
     empty_result: bool = False
+    # True یعنی اسکرول تا پایان فهرست ادامه یافت (نه فقط تا سقف مجاز)؛ فقط آن‌وقت غیبت آگهی معنادار است.
+    exhausted: bool = False
 
 
 def parse_listing_cards(html: str, source: Source) -> list[dict[str, object]]:
@@ -51,7 +53,7 @@ def parse_listing_cards(html: str, source: Source) -> list[dict[str, object]]:
         ad_id = ad_parts[-1]
         item = {"ad_id":ad_id,"source_key":source.key,"city":source.city,"category":source.category,
                 "title":title[:300],"normalized_title":normalized[:300],"price_toman":parse_price_toman(text),
-                "published_label":parse_relative_publish_label(text),"url":url}
+                "published_label":parse_relative_publish_label(text),"url":url,"cat_depth":source.depth}
         if ad_id not in items or fuzz.ratio(str(items[ad_id]["title"]),title)<100:
             items[ad_id]=item
     return list(items.values())
@@ -80,26 +82,56 @@ class PoliteCollector:
         self._robots[origin]=parser
         return parser
 
-    def _throttle(self)->None:
-        delay=self.settings.min_request_interval_seconds-(time.monotonic()-self._last_request)
+    def _throttle(self, interval: float | None = None)->None:
+        wait=self.settings.min_request_interval_seconds if interval is None else interval
+        delay=wait-(time.monotonic()-self._last_request)
         if delay>0: time.sleep(delay)
         self._last_request=time.monotonic()
 
-    def check_listing(self, url: str) -> str:
+    def check_listing_detail(self, url: str) -> tuple[str, int | None]:
         """Only a direct 404/410 confirms an unavailable page; anything else is unknown."""
         parsed = urlparse(url)
         if parsed.scheme != 'https' or parsed.hostname != 'divar.ir':
-            return 'unknown'
+            return 'unknown', None
         try:
             if self.settings.respect_robots and not self._robots_for(url).can_fetch(USER_AGENT, url):
-                return 'unknown'
+                return 'unknown', None
             self._throttle()
             response = self._http.get(url, timeout=20, allow_redirects=False)
-            if response.status_code in (404, 410): return 'missing'
-            if response.status_code == 200: return 'available'
+            if response.status_code in (404, 410): return 'missing', response.status_code
+            if response.status_code == 200: return 'available', 200
+            return 'unknown', response.status_code
         except (requests.RequestException, CollectionError):
             pass
-        return 'unknown'
+        return 'unknown', None
+
+    def check_listing(self, url: str) -> str:
+        return self.check_listing_detail(url)[0]
+
+    def fetch_pages(self, urls: list[str]) -> dict[str, str | Exception]:
+        """بارگذاری ساده چند صفحه (برای کشف دسته‌ها) بدون اسکرول."""
+        out: dict[str, str | Exception] = {}
+        with sync_playwright() as pw:
+            browser = None
+            try:
+                browser = pw.chromium.launch(headless=self.settings.headless)
+                page = browser.new_context(user_agent=USER_AGENT, locale="fa-IR").new_page()
+                for url in urls:
+                    try:
+                        if self.settings.respect_robots and not self._robots_for(url).can_fetch(USER_AGENT, url):
+                            raise CollectionError("robots.txt این مسیر را مجاز نمی‌داند")
+                        self._throttle()
+                        response = page.goto(url, wait_until="domcontentloaded", timeout=60_000)
+                        if response and response.status >= 400: raise CollectionError(f"HTTP {response.status}")
+                        page.wait_for_timeout(1500)
+                        out[url] = page.content()
+                    except Exception as exc:
+                        out[url] = exc
+            except Exception as exc:
+                for url in urls: out.setdefault(url, CollectionError(f"راه‌اندازی مرورگر ناموفق بود: {exc}"))
+            finally:
+                if browser: browser.close()
+        return out
 
     def collect(self,sources:list[Source], on_result=None, on_start=None, on_progress=None)->dict[str,CollectedSource|Exception]:
         results={}
@@ -138,16 +170,19 @@ class PoliteCollector:
             if response and response.status>=400: raise CollectionError(f"HTTP {response.status}")
             page.wait_for_timeout(1500); html=page.content(); previous=len(parse_listing_cards(html,source)); idle=0
             if progress: progress(previous,0)
-            for step in range(1,self.settings.max_scrolls+1):
-                self._throttle(); page.evaluate("window.scrollTo(0,document.body.scrollHeight)"); page.wait_for_timeout(1000)
+            limit=self.settings.max_scrolls if source.role=="home" else self.settings.max_scrolls_compare
+            exhausted=False
+            for step in range(1,limit+1):
+                self._throttle(self.settings.scroll_interval_seconds); page.evaluate("window.scrollTo(0,document.body.scrollHeight)"); page.wait_for_timeout(1000)
                 html=page.content(); count=len(parse_listing_cards(html,source)); idle=idle+1 if count<=previous else 0
                 if progress: progress(count,step)
-                if idle>=2: break
+                if idle>=2:
+                    exhausted=True; break
                 previous=count
         except CollectionError: raise
         except Exception as exc: raise CollectionError(f"بارگذاری صفحه ناموفق بود: {exc}") from exc
         listings=parse_listing_cards(html,source)
-        if listings: return CollectedSource(listings)
+        if listings: return CollectedSource(listings,exhausted=exhausted)
         body=BeautifulSoup(html,"html.parser").get_text(" ",strip=True)
-        if any(marker in body for marker in EMPTY_MARKERS): return CollectedSource([],empty_result=True)
+        if any(marker in body for marker in EMPTY_MARKERS): return CollectedSource([],empty_result=True,exhausted=True)
         raise CollectionError("کارت آگهی پیدا نشد؛ ساختار صفحه تغییر کرده یا دسترسی مسدود است. سابقه حفظ شد.")

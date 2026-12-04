@@ -1,0 +1,25 @@
+{%- macro ob(k) -%}<span class="badge b-{{ k or 'grey' }}">{{ LABELS.get(k, 'نامعلوم') }}</span>{%- endmacro -%}
+{%- macro verdict(c) -%}{%- if c.has_edge and c.confidence != 'پایین' -%}<span class="badge b-good">ارزش خرید دارد</span>{%- elif c.has_edge -%}<span class="badge b-mid">احتمالاً؛ داده کم</span>{%- else -%}<span class="badge b-grey">پایش</span>{%- endif -%}{%- endmacro -%}
+{%- macro scorebar(v) -%}<div class="score"><em>{{ v|num(0) }}</em><div class="bar {{ 'g' if v>=60 else ('y' if v>=35 else 'r') }}"><b style="width:{{ [v,100]|min }}%"></b></div></div>{%- endmacro -%}
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}داشبورد{% endblock %} | رصد بازار اردکان</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<aside class="side">
+  <div class="brand"><i>◈</i><div>رصد بازار اردکان<small>تحلیل آگهی‌های دیوار</small></div></div>
+  {% set items = [('dashboard','/','داشبورد','M3 12l9-8 9 8M5 10v10h14V10'),('opportunities','/opportunities','فرصت‌های خرید','M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z'),('listings','/listings','آگهی‌ها','M4 6h16M4 12h16M4 18h10'),('categories','/categories','دسته‌ها','M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'),('sales','/sales','تشخیص فروش','M5 13l4 4L19 7'),('reports','/reports','گزارش اکسل','M6 3h9l4 4v14H6zM9 13h7M9 17h7'),('settings','/settings','تنظیمات','M12 8a4 4 0 100 8 4 4 0 000-8zM3 12h2M19 12h2M12 3v2M12 19v2')] %}
+  {% for key, href, label, path in items %}<a class="nav {{ 'on' if active == key }}" href="{{ href }}"><svg viewBox="0 0 24 24"><path d="{{ path }}"/></svg>{{ label }}</a>{% endfor %}
+  <div class="sp"></div>
+  <a href="/cities">انتخاب شهرهای بیشتر</a>
+  <div class="foot">زمان‌ها به وقت تهران و تاریخ شمسی نمایش داده می‌شوند.<br>فقط داده‌های عمومی و با رعایت robots.txt.</div>
+</aside>
+<div class="wrap">
+  <header class="topbar"><div><h1>{% block h1 %}{% endblock %}</h1><div class="sub">{% block sub %}{% endblock %}</div></div><div class="grow"></div>
+    <form class="inline" method="post" action="/collect?scope=home"><button class="btn">رصد اردکان</button></form>
+    <form class="inline" method="post" action="/collect?scope=compare"><button class="btn pale">رصد تهران و شهرهای انتخاب‌شده</button></form>
+  </header>
+  <div class="statusbar" id="statusbar"><span class="dot" id="sb-dot"></span><span id="sb-text"></span><progress id="sb-progress" max="100" value="0"></progress><span class="muted" id="sb-count"></span></div>
+  <main>{% if message %}<div class="toast">{{ message }}</div>{% endif %}{% block body %}{% endblock %}</main>
+</div>
+<script src="/static/app.js"></script>{% block scripts %}{% endblock %}
+</body></html>

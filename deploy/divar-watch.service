@@ -1,0 +1,16 @@
+# /etc/systemd/system/divar-watch.service  (مسیرها و کاربر را تنظیم کنید)
+# daemon: رصد اردکان هر چند ساعت (پیش‌فرض ۳)، تهران کندتر، کشف دسته‌ها، گزارش روزانه و پاک‌سازی تاریخچه.
+[Unit]
+Description=Divar Ardakan watcher (daemon)
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/robot-ardakan
+EnvironmentFile=/opt/robot-ardakan/.env
+ExecStart=/opt/robot-ardakan/.venv/bin/python -m divar_watch.cli daemon
+Restart=on-failure
+RestartSec=30
+User=divar
+
+[Install]
+WantedBy=multi-user.target

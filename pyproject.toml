@@ -10,11 +10,11 @@ requires-python = ">=3.12"
 dependencies = [
   "beautifulsoup4>=4.12,<5", "fastapi>=0.115,<1", "jinja2>=3.1,<4", "numpy>=1.26.4,<3",
   "openpyxl>=3.1,<4", "pandas>=2.2,<4", "playwright>=1.49,<2", "rapidfuzz>=3.10,<4",
-  "requests>=2.32,<3", "uvicorn[standard]>=0.32,<1"
+  "requests>=2.32,<3", "tzdata>=2024.1", "uvicorn[standard]>=0.32,<1"
 ]
 
 [project.scripts]
 divar-watch = "divar_watch.cli:main"
 
 [tool.setuptools.package-data]
-divar_watch = ["templates/*.html", "static/*.css"]
+divar_watch = ["templates/*.html", "static/*.css", "static/*.js", "static/*.json", "static/fonts/*"]

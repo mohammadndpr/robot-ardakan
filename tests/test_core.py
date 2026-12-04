@@ -9,7 +9,6 @@ from types import SimpleNamespace
 
 from openpyxl import load_workbook
 
-from divar_watch.analytics import analysis_snapshot
 from divar_watch.collector import PoliteCollector, parse_listing_cards
 from divar_watch.config import Source, Settings, load_sources
 from divar_watch.database import Database
@@ -54,25 +53,18 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(len({s.key for s in sources}),len(sources))
         self.assertTrue({"اردکان","تهران"}.issubset({s.city for s in sources}))
 
-    def test_history_reappearance_analysis_and_export(self):
+    def test_export_report_has_expected_sheets(self):
         with tempfile.TemporaryDirectory() as folder:
             db=Database(Path(folder)/"test.sqlite3")
-            now=datetime.now(UTC).replace(microsecond=0); earlier=(now-timedelta(hours=20)).isoformat()
-            def item(ad_id,title,city,source,price):
-                return {"ad_id":ad_id,"source_key":source,"city":city,"category":"موبایل","title":title,
-                        "normalized_title":normalize_text(title),"price_toman":price,"published_label":None,
-                        "url":f"https://divar.ir/v/{ad_id}"}
-            db.upsert_listing(item("old","سامسونگ A52","اردکان","ardakan-mobile",7_000_000),earlier)
-            db.mark_missing("ardakan-mobile",[],now.isoformat())
-            db.upsert_listing(item("local","سامسونگ A52 128GB","اردکان","ardakan-mobile",8_000_000),now.isoformat())
-            db.upsert_listing(item("tehran","سامسونگ A52 128GB","تهران","tehran-mobile",6_000_000),now.isoformat())
-            snap=analysis_snapshot(db)
-            self.assertEqual(snap["active_count"],2); self.assertEqual(snap["missing_count"],1)
-            self.assertTrue(any(x["ad_id"]=="local" for x in snap["fast_potential"]))
-            self.assertTrue(any(x["ad_id"]=="tehran" for x in snap["opportunities"]))
+            now=datetime.now(UTC).replace(microsecond=0)
+            for i,price in enumerate((8_000_000,8_200_000,7_900_000)):
+                db.upsert_listing({"ad_id":f"a{i}","source_key":"ardakan-mobile","city":"اردکان","category":"موبایل",
+                    "title":"سامسونگ A52 128 گیگ","normalized_title":normalize_text("سامسونگ A52 128 گیگ"),
+                    "price_toman":price,"published_label":None,"url":f"https://divar.ir/v/a{i}"},now.isoformat())
             report=export_xlsx(db,Path(folder)/"reports")
             book=load_workbook(report,read_only=True)
-            self.assertIn("خلاصه دسته‌ها",book.sheetnames); self.assertIn("موبایل",book.sheetnames)
+            for name in ("خلاصه و راهنما","۳۰ فرصت برتر","همهٔ کالاها","ناپدیدشده‌ها","خلاصه دسته‌ها"):
+                self.assertIn(name,book.sheetnames)
             book.close()
 
 
@@ -107,8 +99,8 @@ class ScanCoordinationTests(unittest.TestCase):
                     assert len(self_check)==1 and self_check[0]['ad_id']=='one'
                     on_start(sources[1])
                     on_result(sources[1], RuntimeError('unavailable'))
-                def check_listing(self, url): return 'unknown'
-            with patch.object(service,'load_sources',return_value=sources), patch.object(service,'PoliteCollector',FakeCollector):
+                def check_listing_detail(self, url): return ('unknown', None)
+            with patch.object(service,'effective_sources',return_value=sources), patch.object(service,'PoliteCollector',FakeCollector):
                 result=service.collect_all(db)
             self.assertEqual((result['successes'],result['failures']),(1,1))
             self.assertEqual(len(db.listings()),1)

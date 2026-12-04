@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}دسته‌ها{% endblock %}{% block h1 %}دسته‌بندی‌های اردکان{% endblock %}
+{% block sub %}آخرین کشف دسته‌ها: {{ last_discovery|jdt if last_discovery else 'هنوز انجام نشده' }}{% endblock %}
+{% block body %}
+<div class="banner info"><div>با «کشف دسته‌ها»، زیردسته‌های هر دستهٔ اصلی از صفحهٔ دیوار خوانده می‌شود و هر زیردسته جداگانه (با سقف اسکرول مستقل) رصد می‌شود؛ پوشش کامل‌تر از اسکرول یک دستهٔ بزرگ است. دسته‌های غیرکالایی (املاک، خدمات، استخدام، اجتماعی) پیش‌فرض خارج‌اند و از <a href="/settings">تنظیمات</a> فعال می‌شوند. تهران فقط با جستجوی هدفمند همان کالاهای پرتقاضای اردکان بررسی می‌شود.</div></div>
+<section class="card"><div class="head"><div><h2>دسته‌ها و زیردسته‌ها</h2><p class="hint">هر زیردسته را می‌توان برای کاهش زمان رصد غیرفعال کرد.</p></div>
+  <form class="inline" method="post" action="/categories/discover"><button class="btn">کشف دسته‌ها</button></form></div>
+  {% for t in tree %}{% set m = t.main %}
+  <div class="tree-main"><div><b>{{ m.category }}</b> {% if t.skipped %}<span class="badge b-grey">غیرکالایی؛ رصد نمی‌شود</span>{% elif t.kids %}<span class="badge b-good">{{ t.kids|selectattr('enabled')|list|length|fa }} از {{ t.kids|length|fa }} زیردسته فعال</span>{% else %}<span class="badge b-mid">زیردسته‌ای کشف نشده؛ کل دسته رصد می‌شود</span>{% endif %}
+    <small class="muted" dir="ltr" style="display:block;text-align:right">{{ m.url }}</small></div>
+    <div class="muted">{% if t.stat %}{{ t.stat.active_count|fa }} آگهی فعال · {{ t.stat.sold_count|fa }} فروش محتمل{% endif %}</div></div>
+  {% if t.kids %}<div class="kids">{% for c in t.kids %}<div class="kid {{ '' if c.enabled else 'off' }}"><div>{{ c.category }}<small class="muted" style="display:block">{% if c.last_scan_at %}{{ c.last_count|fa }} آگهی · {{ c.last_scan_at|jdt }}{% if c.last_status=='failed' %} · <span style="color:var(--bad)" title="{{ c.last_error }}">خطا</span>{% elif c.last_exhausted==0 %} · <span title="اسکرول به سقف رسید؛ فهرست کامل نیست">ناقص</span>{% endif %}{% else %}هنوز رصد نشده{% endif %}</small></div>
+    <form class="inline" method="post" action="/categories/toggle"><input type="hidden" name="key" value="{{ c.key }}"><button class="btn sm {{ 'ghost' if c.enabled else 'pale' }}" name="enabled" value="{{ 0 if c.enabled else 1 }}">{{ 'غیرفعال' if c.enabled else 'فعال‌سازی' }}</button></form></div>{% endfor %}</div>{% endif %}
+  {% endfor %}
+</section>
+<section class="card"><h2>جستجوهای هدفمند تهران</h2><p class="hint">از پرتقاضاترین کالاهای اردکان ساخته می‌شود ({{ app_cfg.targeted_queries|num(0) }} مورد) و پیش از هر رصد تهران به‌روز می‌شود.</p>
+  <div class="tw"><table><thead><tr><th>عبارت جستجو</th><th>دسته</th><th>آخرین رصد</th><th>آگهی</th><th>وضعیت</th></tr></thead><tbody>
+  {% for c in targeted %}<tr><td>{{ c.query }}</td><td>{{ c.category }}</td><td>{{ c.last_scan_at|jdt if c.last_scan_at else '—' }}</td><td class="num">{{ c.last_count|fa if c.last_count is not none else '—' }}</td><td>{% if c.last_status=='failed' %}<span class="badge b-bad" title="{{ c.last_error }}">خطا</span><small>{{ c.last_error }}</small>{% elif c.last_status %}<span class="badge b-good">موفق</span>{% else %}<span class="badge b-grey">در انتظار</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="empty">پس از چند اسکن اردکان و فروش‌های محتمل ساخته می‌شود.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

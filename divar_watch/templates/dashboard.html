@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% block title %}داشبورد{% endblock %}{% block h1 %}داشبورد بازار اردکان{% endblock %}
+{% block sub %}آخرین رصد موفق: {{ snap.kpi.last_scan|jdt if snap.kpi.last_scan else 'هنوز انجام نشده' }}{% endblock %}
+{% block body %}
+{% set k = snap.kpi %}
+{% if not snap.listings %}
+<div class="banner info"><div><b>هنوز داده‌ای ثبت نشده است.</b> ابتدا از صفحهٔ «دسته‌ها» گزینهٔ «کشف دسته‌ها» را بزنید و سپس «رصد اردکان» را اجرا کنید. زمان‌بندی خودکار هر {{ app_cfg.home_interval_hours|num(0) }} ساعت یک‌بار با فرمان <code>python -m divar_watch.cli daemon</code> انجام می‌شود.</div></div>
+{% elif snap.coverage_days < 7 or k.sold_total < 10 %}
+<div class="banner warn"><div><b>داده هنوز برای قضاوت کافی نیست.</b> تاریخچه {{ snap.coverage_days|num }} روز است و {{ k.sold_total|fa }} فروش محتمل ثبت شده. رتبه‌بندی فرصت‌ها با «اعتماد پایین» نمایش داده می‌شود و پس از یکی دو هفته رصد دقیق‌تر خواهد شد.</div></div>
+{% endif %}
+<section class="kpis">
+  <div class="kpi"><span>آگهی فعال اردکان</span><strong>{{ snap.home_active|fa }}</strong><small>{{ snap.compare_active|fa }} آگهی در تهران برای مقایسه</small></div>
+  <div class="kpi g"><span>فروش محتمل (۷ روز)</span><strong>{{ k.sold_7d|fa }}</strong><small>کل دوره: {{ k.sold_total|fa }}</small></div>
+  <div class="kpi y"><span>میانهٔ زمان تا فروش</span><strong>{{ k.median_hours|hours }}</strong><small>از انتشار تا ناپدیدشدن</small></div>
+  <div class="kpi r"><span>فروش زیر ۲۴ ساعت</span><strong>{{ (k.share_lt24|num(0) ~ '٪') if k.share_lt24 is not none else '—' }}</strong><small>سهم از فروش‌های محتمل</small></div>
+  <div class="kpi p"><span>فرصت خرید شناسایی‌شده</span><strong>{{ k.opportunities|fa }}</strong><small>از {{ k.clusters|fa }} کالای متمایز</small></div>
+  <div class="kpi"><span>عمق تاریخچه</span><strong>{{ snap.coverage_days|num(0) }} روز</strong><small>نگهداری: {{ app_cfg.retention_days|num(0) }} روز · {{ storage.size_mb|num }} مگابایت</small></div>
+</section>
+<div class="grid2">
+  <section class="card"><div class="head"><div><h2>جریان روزانهٔ آگهی‌ها</h2><p class="hint">۳۰ روز اخیر، اردکان (به وقت تهران)</p></div>
+    <div class="legend"><span><i style="background:var(--c1)"></i>جدید</span><span><i style="background:var(--c3)"></i>ناپدیدشده</span><span><i style="background:var(--c2)"></i>فروش محتمل</span></div></div>
+    {% if flow %}<svg id="flow" class="chart" viewBox="0 0 760 210" preserveAspectRatio="none"></svg>{% else %}<div class="empty">پس از چند روز رصد نمایش داده می‌شود.</div>{% endif %}</section>
+  <section class="card"><h2>ناپدیدشدن‌ها چه بودند؟</h2><p class="hint">همه حذف‌ها «فروش» حساب نمی‌شوند</p>
+    <div class="donut-wrap"><svg id="donut" width="120" height="120" viewBox="0 0 120 120"></svg>
+    <ul>{% for o in outcomes %}<li><i style="background:{{ ['var(--c2)','var(--c3)','var(--c4)','#8794a3','var(--c1)'][loop.index0] }}"></i>{{ o.label }}<b>{{ o.n|fa }}</b></li>{% endfor %}</ul></div>
+    <p class="hint" style="margin-top:10px"><a href="/sales">روش تشخیص و برچسب‌گذاری دستی ←</a></p></section>
+</div>
+<section class="card"><div class="head"><div><h2>برترین فرصت‌های خرید</h2><p class="hint">رتبه‌بندی بر پایهٔ سرعت فروش، تقاضا، رقابت، قیمت و اختلاف تهران</p></div><a class="btn pale" href="/opportunities">۳۰ فرصت کامل ←</a></div>
+  <div class="tw"><table><thead><tr><th>کالا</th><th>وضعیت</th><th>قیمت متداول اردکان</th><th>حداکثر قیمت خرید</th><th>تهران</th><th>میانهٔ زمان فروش</th><th style="min-width:140px">امتیاز</th></tr></thead><tbody>
+  {% for c in top %}<tr><td class="title">{{ c.title }}<small>{{ c.category }}</small></td><td>{{ verdict(c) }}<small>{{ c.kind }}</small></td><td class="num">{{ c.typical_price|mtoman }}</td><td class="num"><b>{{ c.buy_max|mtoman }}</b></td><td class="num">{{ c.tehran_median|mtoman }}{% if c.gap_pct is not none %}<small>{{ c.gap_pct|num(0) }}٪ اختلاف</small>{% endif %}</td><td class="num">{{ c.median_hours|hours }}<small>{{ (c.share_lt24|num(0) ~ '٪ زیر ۲۴ ساعت') if c.share_lt24 is not none else '' }}</small></td><td>{{ scorebar(c.score) }}</td></tr>
+  {% else %}<tr><td colspan="7" class="empty">هنوز فرصتی با حاشیهٔ سود پیدا نشده است. پس از رصد تهران و چند روز تاریخچه نمایش داده می‌شود.</td></tr>{% endfor %}</tbody></table></div></section>
+<div class="grid2e">
+  <section class="card"><h2>دسته‌های پرتحرک</h2><p class="hint">بر پایهٔ آگهی فعال و فروش محتمل</p><div class="tw"><table><thead><tr><th>دسته</th><th>فعال</th><th>میانهٔ قیمت</th><th>فروش/هفته</th><th>میانهٔ زمان</th></tr></thead><tbody>
+  {% for c in categories %}<tr><td>{{ c.category }}</td><td class="num">{{ c.active_count|fa }}</td><td class="num">{{ c.median_price|mtoman }}</td><td class="num">{{ c.sold_per_week|num }}</td><td class="num">{{ c.median_hours|hours }}</td></tr>{% else %}<tr><td colspan="5" class="empty">—</td></tr>{% endfor %}</tbody></table></div></section>
+  <section class="card"><h2>زمان‌بندی و سلامت رصد</h2><p class="hint">اردکان هر {{ app_cfg.home_interval_hours|num(0) }} ساعت، تهران هر {{ app_cfg.compare_interval_hours|num(0) }} ساعت</p>
+    <div class="tw"><table style="min-width:0"><tbody>
+    {% for key, name in [('home','اردکان'),('compare','تهران')] %}{% set s = schedule[key] %}<tr><td>{{ name }}</td><td>آخرین: {{ s.last|jdt if s.last else '—' }}<small>مدت آخرین اجرا: {{ (s.duration/60)|num(0) ~ ' دقیقه' if s.duration else '—' }}</small></td><td>بعدی: {{ s.next|jdt if s.next else 'در اولین اجرای daemon' }}{% if s.overdue %}<small style="color:var(--warn)">موعد گذشته؛ daemon در حال اجرا نیست؟</small>{% endif %}{% if s.too_slow %}<small style="color:var(--bad)">اجرا نزدیک به فاصلهٔ رصد طول می‌کشد؛ دسته‌ها را کم یا فاصله را زیاد کنید</small>{% endif %}</td></tr>{% endfor %}
+    <tr><td>پایگاه داده</td><td>{{ storage.listings|fa }} آگهی<small>{{ storage.observations|fa }} رخداد</small></td><td>{{ storage.history_days|num(0) }} روز تاریخچه<small>نگهداری {{ app_cfg.retention_days|num(0) }} روزه</small></td></tr></tbody></table></div></section>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+barChart("flow",{{ flow|tojson }});
+donut("donut",{{ outcomes|tojson }},["var(--c2)","var(--c3)","var(--c4)","#8794a3","var(--c1)"]);
+</script>{% endblock %}

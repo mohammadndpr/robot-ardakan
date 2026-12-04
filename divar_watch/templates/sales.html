@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}تشخیص فروش{% endblock %}{% block h1 %}تشخیص فروش{% endblock %}{% block sub %}تفکیک فروش محتمل از حذف، انقضا و بازنشر{% endblock %}
+{% block body %}
+<div class="grid2e">
+<section class="card"><h2>خلاصهٔ نتیجهٔ ناپدیدشدن‌ها</h2><p class="hint">آگهی‌های اردکان که از فهرست رفته‌اند</p>
+  <div class="donut-wrap"><svg id="donut" width="120" height="120" viewBox="0 0 120 120"></svg>
+  <ul>{% for o in outcomes %}<li><i style="background:{{ ['var(--c2)','var(--c3)','var(--c4)','#8794a3','var(--c1)'][loop.index0] }}"></i>{{ o.label }}<b>{{ o.n|fa }}</b></li>{% endfor %}</ul></div>
+  <p class="hint" style="margin-top:12px">دقت برآورد: {% if precision.precision is not none %}از {{ precision.auto_sold_labelled|fa }} «فروش محتمل» که برچسب زده‌اید، {{ precision.precision|num(0) }}٪ واقعاً فروخته شده‌اند.{% else %}هنوز برچسب دستی کافی ثبت نشده؛ با ✓/✗ زیر دقت را اندازه بگیرید.{% endif %}</p></section>
+<section class="card"><h2>روش تشخیص</h2><ol class="steps">
+  <li><b>تأیید ناپدیدشدن:</b> پاسخ مستقیم ۴۰۴/۴۱۰ صفحهٔ آگهی، یا غیبت در دو اسکن <i>کامل</i> پیاپی فهرست. غیبت در اسکن ناقص هرگز کافی نیست.</li>
+  <li><b>بازنشر:</b> آگهی تقریباً یکسان (عنوان و قیمت) با شناسهٔ جدید اطراف زمان ناپدیدشدن → «بازنشر». اگر چند فروشندهٔ مختلف عنوان یکسان دارند، بازنشر حساب نمی‌شود.</li>
+  <li><b>انقضا:</b> عمر آگهی ≥ ۹۰٪ سقف {{ app_cfg.ad_lifetime_days|num(0) }} روزه → «منقضی».</li>
+  <li><b>امتیاز فروش:</b> سن آگهی، قیمت نسبت به متداول، کاهش قیمت پیش از حذف، نوع تأیید. ≥ ۶۵ «فروش محتمل»، کمتر از ۴۵ «حذف‌شده».</li>
+  <li><b>نهایی شدن:</b> نتیجه تا {{ app_cfg.repost_window_days|num(0) }} روز موقتی است چون بازنشر ممکن است دیرتر ظاهر شود.</li></ol></section></div>
+<section class="card"><h2>صف بررسی دستی</h2><p class="hint">آگهی‌های «فروش محتمل» و «نامشخص» بدون برچسب. با ✓ (فروخته شد) / ✗ (نشد) هم نتایج گزارش اصلاح می‌شود و هم دقت اندازه‌گیری.</p>
+  <div class="tw"><table><thead><tr><th>عنوان</th><th>قیمت</th><th>تا ناپدیدشدن</th><th>نتیجهٔ خودکار</th><th>دلایل</th><th></th></tr></thead><tbody>
+  {% for r in review %}<tr><td class="title"><a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a><small>{{ r.category }}</small></td><td class="num">{{ r.price_toman|toman }}</td><td class="num">{{ r.hours|hours }}</td>
+    <td><span class="badge b-{{ r.outcome }}">{{ LABELS[r.outcome] }}</span><small>امتیاز {{ r.outcome_score|fa }}</small></td><td><small>{{ r.reasons|join('؛ ') }}</small></td>
+    <td><form class="inline" method="post" action="/listings/label"><input type="hidden" name="ad_id" value="{{ r.ad_id }}"><input type="hidden" name="next" value="/sales"><button class="btn sm ok" name="value" value="sold">✓ فروخته شد</button> <button class="btn sm bad" name="value" value="not_sold">✗ نشد</button></form></td></tr>
+  {% else %}<tr><td colspan="6" class="empty">موردی برای بررسی نیست.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}
+{% block scripts %}<script>donut("donut",{{ outcomes|tojson }},["var(--c2)","var(--c3)","var(--c4)","#8794a3","var(--c1)"]);</script>{% endblock %}

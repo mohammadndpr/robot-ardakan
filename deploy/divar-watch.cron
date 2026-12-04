@@ -1,2 +1,6 @@
-# نمونه: مسیر واقعی مخزن را جایگزین کنید. هر روز ساعت ۰۲:۱۵
-15 2 * * * cd /path/to/robot-ardakan && set -a && . ./.env && set +a && .venv/bin/python -m divar_watch.cli collect >> data/cron.log 2>&1 && .venv/bin/python -m divar_watch.cli reports >> data/cron.log 2>&1
+# روش پیشنهادی: daemon (فایل divar-watch.service). اگر cron می‌خواهید:
+# اردکان هر ۳ ساعت، تهران هر ۱۲ ساعت، گزارش و پاک‌سازی روزانه. مسیر مخزن را جایگزین کنید.
+0 */3 * * *  cd /path/to/robot-ardakan && set -a && . ./.env && set +a && .venv/bin/python -m divar_watch.cli collect --scope home >> data/cron.log 2>&1
+30 */12 * * * cd /path/to/robot-ardakan && set -a && . ./.env && set +a && .venv/bin/python -m divar_watch.cli collect --scope compare >> data/cron.log 2>&1
+15 2 * * *    cd /path/to/robot-ardakan && set -a && . ./.env && set +a && .venv/bin/python -m divar_watch.cli export --period daily >> data/cron.log 2>&1 && .venv/bin/python -m divar_watch.cli prune >> data/cron.log 2>&1
+0 4 * * 0    cd /path/to/robot-ardakan && set -a && . ./.env && set +a && .venv/bin/python -m divar_watch.cli discover >> data/cron.log 2>&1
